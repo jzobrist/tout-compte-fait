@@ -2,6 +2,8 @@
 
 A token signs the user id plus the tail of the current password hash, so it stops working
 as soon as the password changes (single use) and after max_age seconds."""
+import threading
+
 from flask import current_app, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
@@ -41,14 +43,33 @@ def verify_token(token, max_age=TOKEN_MAX_AGE):
     return user
 
 
+def _reset_url(token):
+    """Built from APP_BASE_URL when set, so a forged Host header cannot redirect the link."""
+    path = url_for('auth.reset_password', token=token)
+    base = current_app.config.get('APP_BASE_URL')
+    if base:
+        return base.rstrip('/') + path
+    return url_for('auth.reset_password', token=token, _external=True)
+
+
+def _send(app, to, reset_url):
+    with app.app_context():
+        try:
+            send_password_reset_email(to, reset_url)
+        except Exception:
+            app.logger.exception('password reset e-mail failed')
+
+
 def request_reset(email):
-    """Mail a reset link if an account matches; silent otherwise. Send errors are logged,
-    never raised, so the caller always answers the same neutral message."""
+    """Mail a reset link if an account matches; silent otherwise. The mail goes out in a
+    background thread so known and unknown addresses answer in the same time; send errors
+    are logged, never raised. Tests join the thread so the mail is observable."""
     user = User.query.filter_by(email=email).first()
     if user is None:
         return
-    reset_url = url_for('auth.reset_password', token=make_token(user), _external=True)
-    try:
-        send_password_reset_email(user.email, reset_url)
-    except Exception:
-        current_app.logger.exception('password reset e-mail failed')
+    app = current_app._get_current_object()
+    worker = threading.Thread(target=_send, args=(app, user.email, _reset_url(make_token(user))),
+                              daemon=True)
+    worker.start()
+    if app.testing:
+        worker.join()

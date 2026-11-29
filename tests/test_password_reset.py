@@ -131,3 +131,21 @@ def test_reset_pages_redirect_when_logged_in(app, db, household_ab):
     assert r.status_code == 302
     assert _reload(db, household_ab.user_a).check_password('Password1!')
     assert household_ab.client_a.get('/mot-de-passe-oublie').status_code == 302
+
+
+def test_reset_link_uses_app_base_url_not_host_header(app, db, household_ab, monkeypatch):
+    monkeypatch.setitem(app.config, 'APP_BASE_URL', 'https://tcf.example.org/')
+    with mail.record_messages() as outbox:
+        app.test_client().post('/mot-de-passe-oublie', data={'email': 'a@test.com'},
+                               headers={'Host': 'evil.example'})
+    assert 'https://tcf.example.org/reinitialiser/' in outbox[0].body
+    assert 'evil.example' not in outbox[0].body
+
+
+def test_reset_mail_sent_outside_request_thread(app, db, household_ab, monkeypatch):
+    import threading
+    seen = []
+    monkeypatch.setattr(password_reset_service, 'send_password_reset_email',
+                        lambda to, url: seen.append(threading.current_thread()))
+    app.test_client().post('/mot-de-passe-oublie', data={'email': 'a@test.com'})
+    assert len(seen) == 1 and seen[0] is not threading.current_thread()
