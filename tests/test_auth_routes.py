@@ -68,3 +68,36 @@ def test_join_is_atomic_when_personal_pot_creation_fails(app, client, db, monkey
     db.session.rollback()
     assert User.query.filter_by(email='b@test.com').first() is None
     assert db.session.get(Household, household.id).is_invite_valid()
+
+def test_login_sets_long_lived_remember_cookie(client, db):
+    client.post('/register', data={
+        'email': 'rem@test.com', 'display_name': 'Rem',
+        'password': 'Password1!', 'household_name': 'Foyer',
+    })
+    client.get('/logout')
+    resp = client.post('/login', data={'email': 'rem@test.com', 'password': 'Password1!'})
+    cookies = [h for h in resp.headers.getlist('Set-Cookie') if h.startswith('remember_token=')]
+    assert cookies and 'Expires=' in cookies[0] and 'HttpOnly' in cookies[0]
+
+def test_remember_cookie_restores_session_after_browser_restart(client, db):
+    client.post('/register', data={
+        'email': 'rem2@test.com', 'display_name': 'Rem2',
+        'password': 'Password1!', 'household_name': 'Foyer',
+    })
+    client.get('/logout')
+    client.post('/login', data={'email': 'rem2@test.com', 'password': 'Password1!'})
+    client.delete_cookie('session')  # browser closed: session cookie gone, remember cookie kept
+    resp = client.get('/')
+    assert resp.status_code == 200
+
+def test_logout_clears_remember_cookie(client, db):
+    client.post('/register', data={
+        'email': 'rem3@test.com', 'display_name': 'Rem3',
+        'password': 'Password1!', 'household_name': 'Foyer',
+    })
+    client.get('/logout')
+    client.post('/login', data={'email': 'rem3@test.com', 'password': 'Password1!'})
+    client.get('/logout')
+    client.delete_cookie('session')
+    resp = client.get('/')
+    assert resp.status_code == 302

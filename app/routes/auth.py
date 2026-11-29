@@ -30,7 +30,7 @@ def register():
         )
         user.set_password(form.password.data)
         create_household(form.household_name.data, user)
-        login_user(user)
+        login_user(user, remember=True)
         return redirect(url_for('dashboard.index'))
     return render_template('auth/register.html', form=form)
 
@@ -40,7 +40,7 @@ def login():
     if form.validate_on_submit():
         user = User.query.filter_by(email=form.email.data).first()
         if user and user.check_password(form.password.data):
-            login_user(user)
+            login_user(user, remember=True)
             next_page = request.args.get('next')
             if not next_page or urlsplit(next_page).netloc != '':
                 next_page = url_for('dashboard.index')
@@ -77,7 +77,7 @@ def reset_password(token):
     if form.validate_on_submit():
         user.set_password(form.password.data)
         db.session.commit()
-        login_user(user)
+        login_user(user, remember=True)
         flash('Mot de passe modifié.', 'success')
         return redirect(url_for('dashboard.index'))
     return render_template('auth/reset.html', form=form)
@@ -104,7 +104,7 @@ def join(token):
         create_personal_pot(user, commit=False)
         household.invalidate_invite()
         db.session.commit()
-        login_user(user)
+        login_user(user, remember=True)
         return redirect(url_for('dashboard.index'))
     return render_template('auth/invite.html', form=form, household=household)
 

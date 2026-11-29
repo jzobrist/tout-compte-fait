@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 
 def _env_bool(name, default):
@@ -25,6 +26,11 @@ class Config:
     ALLOW_REGISTRATION = _env_bool('ALLOW_REGISTRATION', 'true')
     # Trust X-Forwarded-For/-Proto from exactly one reverse proxy (Nginx) so external URLs use https
     PROXY_FIX = False
+    # Stay logged in across browser/PWA restarts: sliding 90-day remember cookie (renewed on each visit)
+    REMEMBER_COOKIE_DURATION = timedelta(days=int(os.environ.get('REMEMBER_DAYS', 90)))
+    REMEMBER_COOKIE_REFRESH_EACH_REQUEST = True
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
 
 class DevelopmentConfig(Config):
     DEBUG = True
