@@ -121,11 +121,35 @@ def _report_uncached(bm):
     if pot.kind == 'personal':
         share = monthly_share(rplan) if has_deficit else 0.0
         result.unallocated = disponible - share - sum(e.amount for e in result.envelopes.values())
+        # the budget starts from the salary and only knows the past through the frozen deficit:
+        # never show (nor let the sliders take) more than the account really has free
+        free = _free_with_envelopes(pot, bm, cats, result.envelopes)
+        if free is not None:
+            result.unallocated = min(result.unallocated, free)
         room = max(0.0, result.unallocated)
         for env in result.envelopes.values():
             env.high = (max(env.amount, min(env.high, env.amount + room)) if not env.locked
                         else min(env.high, env.amount))
     return result
+
+
+def _free_with_envelopes(pot, bm, cats, envelopes):
+    """Free money of the pot with the dynamic envelopes at the amounts of this report (the stored
+    allocation may lag behind during a recalculation); None when the balance is unknown."""
+    from app.services.balance_service import category_remaining, free_money
+    fm = free_money(pot, bm)
+    if fm.value is None:
+        return None
+    value = fm.value
+    for cat in cats:
+        bmc = month_category_row(bm, cat)
+        if bmc is not None and bmc.closed_at is not None:
+            continue   # a closed envelope reserves nothing either way
+        carry_in, adjustments = refloat_service.category_offsets(bm, cat, bmc)
+        planned = max(0.0, envelopes[cat.id].amount + carry_in + adjustments
+                      - get_spent_for_category(bm, cat))
+        value += category_remaining(bm, cat) - planned
+    return value
 
 
 def _common_extra_cut(result, cats, pot, bm, frozen):

@@ -479,3 +479,39 @@ def test_close_when_frozen_does_not_pin(db, household_clean, mail_outbox):
     assert {c.category_id: c.amount for c in cs.get_plan(h.common, *M).ceilings} == rows
 
 
+
+
+def _balance(db, pot, value):
+    from datetime import datetime
+    from app.models import BankAccount
+    db.session.add(BankAccount(pot_id=pot.id, name='Perso', bank_name='B', balance_booked=value,
+                               balance_value=value, balance_at=datetime(2026, 11, 15, 6, 0)))
+    db.session.commit()
+
+
+def test_personal_unallocated_capped_by_free_money(db, setup):
+    """Salary partly gone into an overdraft the frozen refloat deficit does not cover: the account
+    holds less than the budget says is left. « Non réparti » and the slider room follow the account."""
+    h, pot, a, b, bm = setup                      # income 1000, envelopes 200 + 300: 500 left on paper
+    _balance(db, pot, 700.0)                      # but only 700 − 500 reserved = 200 really free
+    r = cs.report(bm)
+    assert r.unallocated == pytest.approx(200.0)
+    assert r.envelopes[b.id].high == pytest.approx(300.0 + 200.0)
+    cs.set_ceiling(pot, 2026, 11, b, 100000.0)
+    r = cs.report(bm)
+    assert r.envelopes[b.id].amount == pytest.approx(500.0)
+    assert r.unallocated == pytest.approx(0.0)
+
+
+def test_personal_unallocated_kept_when_free_money_larger(db, setup):
+    h, pot, a, b, bm = setup
+    _balance(db, pot, 5000.0)                     # rich account: the budget is the limit
+    assert cs.report(bm).unallocated == pytest.approx(500.0)
+
+
+def test_personal_unallocated_negative_when_account_short(db, setup):
+    h, pot, a, b, bm = setup
+    _balance(db, pot, 400.0)                      # 400 − 500 reserved: 100 missing
+    r = cs.report(bm)
+    assert r.unallocated == pytest.approx(-100.0)
+    assert r.envelopes[b.id].high == pytest.approx(300.0)   # no room: sliders can only go down
