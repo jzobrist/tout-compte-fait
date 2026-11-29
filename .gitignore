@@ -18,4 +18,5 @@ docs/
 
 # Scénarios de test du foyer (dev uniquement, non publiés)
 scripts/dev_scenarios.py
+scripts/deploy-prod.sh
 tests/test_dev_scenarios.py
