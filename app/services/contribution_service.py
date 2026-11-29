@@ -673,6 +673,16 @@ def contribution_for(personal_pot, year, month):
     return transfers(plan).get(personal_pot.owner_id, 0.0)
 
 
+def advance_of(personal_pot, year, month):
+    """Common charges the owner pays from this personal account for month M (0 while the month
+    has no plan, like `contribution_for`): they leave the account besides the transfer."""
+    common = _common_of(personal_pot)
+    plan = get_plan(common, year, month) if common is not None else None
+    if plan is None:
+        return 0.0
+    return advances(plan).get(personal_pot.owner_id, 0.0)
+
+
 @dataclass
 class MemberContribution:
     user: User

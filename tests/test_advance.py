@@ -363,3 +363,21 @@ def test_expected_contributions_cover_the_whole_need(db, household_clean):
     h = household_clean
     plan, _ = _ref(db, h)
     assert cs.expected_contributions(h.common, *M) == 2800.0   # 1100 + 900 transfers + 800 paid directly
+
+
+def test_personal_disponible_deducts_charge_paid_from_personal(db, household_clean):
+    """The payer's transfer is net of the charge he pays directly, but that money still leaves his
+    account: his disponible (and so « Non réparti ») must not count it as free."""
+    from app.services import ceiling_service
+    from app.services.budget_service import pot_disponible
+    h = household_clean
+    tcat = _ccat(db, h.personal_a, 'Virement vers le commun', 'fixed_amount', amount=0.0)
+    tcat.role = 'common_transfer'
+    _db.session.commit()
+    _ref(db, h)                                   # A: salary 3000, transfer 1100 + Prêt 800
+    pbm = get_or_create_budget_month(h.personal_a.id, *M)
+    assert pot_disponible(pbm) == pytest.approx(3000.0 - 1100.0 - 800.0)
+    assert ceiling_service.report(pbm).unallocated == pytest.approx(3000.0 - 1100.0 - 800.0)
+    # the other member pays nothing directly: nothing deducted (no transfer category here)
+    bbm = get_or_create_budget_month(h.personal_b.id, *M)
+    assert pot_disponible(bbm) == pytest.approx(2000.0)

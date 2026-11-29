@@ -93,6 +93,9 @@ def pot_disponible(budget_month, categories=None):
         categories = Category.query.filter_by(pot_id=budget_month.pot_id).all()
     fixed_total = sum(fixed_brut(c, budget_month) for c in categories
                       if c.type in ('fixed_auto', 'fixed_amount'))
+    # the transfer is net of the common charges this member pays directly: they leave the account too
+    from app.services.contribution_service import advance_of
+    fixed_total += advance_of(pot, budget_month.year, budget_month.month)
     return max(0.0, budget_month.total_income - fixed_total)
 
 
