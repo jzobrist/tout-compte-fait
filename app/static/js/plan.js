@@ -52,8 +52,12 @@
     fill(c.range);
   }, true);
   document.addEventListener('htmx:oobAfterSwap', function (e) {
-    var el = (e.detail && e.detail.target) || e.target;
-    if (el && el.dataset && el.dataset.retainedFor) {
+    // htmx 1.9: detail.target is the element that was REPLACED (the previous sink, without
+    // data-value on the first answer, stale afterwards): read the sink now in the document.
+    var old = (e.detail && e.detail.target) || e.target;
+    var id = old && old.dataset && old.dataset.retainedFor;
+    var el = id && document.getElementById('ceil-retained-' + id);
+    if (el && el.dataset.value !== undefined) {
       var box = document.getElementById('ceil-' + el.dataset.retainedFor);
       var c = controls(box);
       if (c && document.activeElement === c.range) return;   // user is dragging again: keep their value
