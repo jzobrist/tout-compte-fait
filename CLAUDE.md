@@ -127,6 +127,8 @@ Flask-Login based. Access rules live in `app/services/access_service.py` (`acces
 
 `Household.generate_invite()`/`is_invite_valid()` handle time-limited invite-code signup links; a joining user gets a personal pot.
 
+Forgotten password: `password_reset_service` (stateless `itsdangerous` token signed with `SECRET_KEY`, salt `password-reset`, 1 h, single use because it embeds the tail of the current `password_hash`); routes `/mot-de-passe-oublie` (same neutral flash whether or not the e-mail exists; SMTP errors logged, never raised) and `/reinitialiser/<token>` (logs in after reset); both redirect a logged-in user to the dashboard.
+
 Production: `/register` is closed unless `ALLOW_REGISTRATION=true` (`auth.registration_open`; the first account of an empty DB is always allowed, invite links always work, closed = 404 and no link on the login page). `PROXY_FIX` (production) wraps the app in Werkzeug `ProxyFix` (one proxy, `X-Forwarded-For`/`-Proto`) so `_external` URLs are https; session/remember cookies are `Secure`.
 
 ### Migrations
