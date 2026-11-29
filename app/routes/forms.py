@@ -1,7 +1,7 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
 from wtforms import HiddenField, StringField, PasswordField, FloatField, SelectField, BooleanField, IntegerField, DateField, MonthField
-from wtforms.validators import InputRequired, DataRequired, Email, Length, Optional, NumberRange
+from wtforms.validators import InputRequired, DataRequired, Email, Length, Optional, NumberRange, EqualTo
 import datetime
 
 
@@ -50,6 +50,14 @@ class JoinHouseholdForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
     display_name = StringField('Nom affiché', validators=[DataRequired(), Length(max=80)])
     password = PasswordField('Mot de passe', validators=[DataRequired(), Length(min=8)])
+
+class ForgotPasswordForm(FlaskForm):
+    email = StringField('Email', validators=[DataRequired(), Email()])
+
+class ResetPasswordForm(FlaskForm):
+    password = PasswordField('Nouveau mot de passe', validators=[DataRequired(), Length(min=8)])
+    confirm = PasswordField('Confirmer', validators=[
+        DataRequired(), EqualTo('password', message='Les mots de passe ne correspondent pas.')])
 
 class OperationForm(FlaskForm):
     amount = FloatField('Montant (€)', validators=[DataRequired(), NumberRange(min=0.01)])

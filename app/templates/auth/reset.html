@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Nouveau mot de passe — Tout Compte Fait{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="auth-title"><img src="{{ url_for('static', filename='icons/icon.svg') }}" alt="" class="brand-icon"> Nouveau mot de passe</div>
+  <form method="post">
+    {{ form.hidden_tag() }}
+    {% for field in [form.password, form.confirm] %}
+    <div class="mb-3">
+      {{ field.label(class="form-label") }}
+      {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), autocomplete="new-password") }}
+      {% for err in field.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-gradient w-100 py-2 mt-1">Enregistrer</button>
+  </form>
+</div>
+{% endblock %}

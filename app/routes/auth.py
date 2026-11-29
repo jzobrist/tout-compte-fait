@@ -3,8 +3,10 @@ from flask_login import login_user, logout_user, login_required, current_user
 from urllib.parse import urlsplit
 from app.extensions import db
 from app.models import User, Household
-from app.routes.forms import RegisterForm, LoginForm, JoinHouseholdForm
+from app.routes.forms import (RegisterForm, LoginForm, JoinHouseholdForm,
+                              ForgotPasswordForm, ResetPasswordForm)
 from app.services.household_service import create_household, create_personal_pot
+from app.services.password_reset_service import request_reset, verify_token
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -51,6 +53,34 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for('auth.login'))
+
+@auth_bp.route('/mot-de-passe-oublie', methods=['GET', 'POST'])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard.index'))
+    form = ForgotPasswordForm()
+    if form.validate_on_submit():
+        request_reset(form.email.data)
+        flash("Si un compte existe pour cette adresse, un lien vient d'être envoyé.", 'info')
+        return redirect(url_for('auth.login'))
+    return render_template('auth/forgot.html', form=form)
+
+@auth_bp.route('/reinitialiser/<token>', methods=['GET', 'POST'])
+def reset_password(token):
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard.index'))
+    user = verify_token(token)
+    if user is None:
+        flash('Lien invalide ou expiré.', 'danger')
+        return redirect(url_for('auth.forgot_password'))
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        user.set_password(form.password.data)
+        db.session.commit()
+        login_user(user)
+        flash('Mot de passe modifié.', 'success')
+        return redirect(url_for('dashboard.index'))
+    return render_template('auth/reset.html', form=form)
 
 @auth_bp.route('/invite/<token>', methods=['GET', 'POST'])
 def join(token):
