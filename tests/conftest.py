@@ -49,6 +49,10 @@ def household_ab(app, db):
     })
     user_a = User.query.filter_by(email='a@test.com').one()
     user_b = User.query.filter_by(email='b@test.com').one()
+    # Both members opted in to notification e-mails (off by default), so mail tests see them.
+    user_a.email_notifications = user_b.email_notifications = True
+    from app.extensions import db as _db
+    _db.session.commit()
     return SimpleNamespace(
         user_a=user_a, user_b=user_b, client_a=client_a, client_b=client_b,
         common=Pot.query.filter_by(household_id=household.id, kind='common').one(),

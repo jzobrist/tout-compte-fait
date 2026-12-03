@@ -93,6 +93,24 @@
     </div>
   </div>
 
+  <!-- Notifications e-mail -->
+  <div class="col-12 col-md-6">
+    <div class="card">
+      <div class="card-header"><strong>✉️ E-mails</strong></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('settings.update_notifications') }}">
+          {{ notif_form.hidden_tag() }}
+          <div class="form-check mb-2">
+            {{ notif_form.email_notifications(class="form-check-input") }}
+            {{ notif_form.email_notifications.label(class="form-check-label") }}
+          </div>
+          <div class="form-text mb-3">Décoché : aucun e-mail envoyé ({{ current_user.email }}), sauf la réinitialisation du mot de passe que vous demandez.</div>
+          <button type="submit" class="btn btn-gradient w-100">Enregistrer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Mot de passe -->
   <div class="col-12 col-md-6">
     <div class="card">

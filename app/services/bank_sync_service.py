@@ -449,6 +449,8 @@ def check_expiries(app, now=None) -> int:
                                           BankConnection.expiry_notified_at.is_(None),
                                           BankConnection.status != 'expired').all()
         for conn in due:
+            if not conn.user.email_notifications:
+                continue  # left un-notified: mailed later if the user opts in before expiry
             body = (f"Bonjour,\n\nL'accès à votre banque ({conn.aspsp_name}) expire le "
                     f"{conn.valid_until.strftime('%d/%m/%Y')}. Reconnectez-vous avant cette date "
                     f"pour que la synchronisation continue :\n{base}/bank\n")

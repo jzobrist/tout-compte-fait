@@ -2,7 +2,7 @@ from app.services.income_service import reassign_incomes
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, IntegerField, HiddenField
+from wtforms import StringField, PasswordField, IntegerField, HiddenField, BooleanField
 from wtforms.validators import DataRequired, Length, EqualTo, NumberRange
 from app.extensions import db
 from app.routes.forms import HouseholdSettingsForm
@@ -19,6 +19,10 @@ class PotSettingsForm(FlaskForm):
     )
 
 
+class NotificationsForm(FlaskForm):
+    email_notifications = BooleanField('Recevoir les e-mails (alertes, plan validé, accès bancaire)')
+
+
 class ChangePasswordForm(FlaskForm):
     current_password = PasswordField('Mot de passe actuel', validators=[DataRequired()])
     new_password = PasswordField('Nouveau mot de passe', validators=[DataRequired(), Length(min=8)])
@@ -29,6 +33,7 @@ class ChangePasswordForm(FlaskForm):
 @login_required
 def index():
     pw_form = ChangePasswordForm()
+    notif_form = NotificationsForm(obj=current_user)
     csrf_form = FlaskForm()
     pot = get_current_pot()
     pot_form = PotSettingsForm(obj=pot, pot_id=pot.id)
@@ -37,7 +42,7 @@ def index():
     household_form = HouseholdSettingsForm(obj=household)
     if household.invite_code and household.is_invite_valid():
         invite_url = url_for('auth.join', token=household.invite_code, _external=True)
-    return render_template('settings/index.html', pw_form=pw_form, csrf_form=csrf_form, pot_form=pot_form, household_form=household_form, pot=pot, invite_url=invite_url)
+    return render_template('settings/index.html', pw_form=pw_form, notif_form=notif_form, csrf_form=csrf_form, pot_form=pot_form, household_form=household_form, pot=pot, invite_url=invite_url)
 
 
 @settings_bp.route('/pot', methods=['POST'])
@@ -69,6 +74,19 @@ def update_household():
         for field_errors in form.errors.values():
             for error in field_errors:
                 flash(error, 'danger')
+    return redirect(url_for('settings.index'))
+
+
+@settings_bp.route('/notifications', methods=['POST'])
+@login_required
+def update_notifications():
+    form = NotificationsForm()
+    if form.validate_on_submit():
+        current_user.email_notifications = form.email_notifications.data
+        db.session.commit()
+        flash('E-mails activés.' if form.email_notifications.data else 'E-mails désactivés.', 'success')
+    else:
+        flash('Formulaire invalide, réessayez.', 'danger')
     return redirect(url_for('settings.index'))
 
 

@@ -9,6 +9,9 @@ class User(UserMixin, _db.Model):
     display_name = _db.Column(_db.String(80), nullable=False)
     password_hash = _db.Column(_db.String(255), nullable=False)
     household_id = _db.Column(_db.Integer, _db.ForeignKey('household.id'), nullable=False)
+    # Opt-in for notification e-mails (alerts, plan validated, bank expiry). Password reset ignores it.
+    email_notifications = _db.Column(_db.Boolean, nullable=False, default=False,
+                                     server_default=_db.false())
 
     household = _db.relationship('Household', back_populates='users')
     operations = _db.relationship('Operation', back_populates='user', lazy='dynamic',

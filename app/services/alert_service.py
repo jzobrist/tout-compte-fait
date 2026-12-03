@@ -67,12 +67,13 @@ def check_alerts_for_pot(pot, budget_month, current_day, days_in_month, spent_by
 
 
 def alert_recipients(pot):
-    """Emails to notify: all household members for the common pot, the owner for a personal pot."""
+    """Emails to notify: all household members for the common pot, the owner for a personal pot,
+    keeping only those who opted in to notification e-mails."""
     if pot.is_common:
         users = User.query.filter_by(household_id=pot.household_id).order_by(User.id).all()
     else:
         users = [pot.owner] if pot.owner else []
-    return [u.email for u in users if u.email]
+    return [u.email for u in users if u.email and u.email_notifications]
 
 
 def run_daily_alerts(app):
