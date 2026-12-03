@@ -92,9 +92,10 @@ def pending_entries_total(pot, since=None):
 
 
 def free_money(pot, bm):
-    """Argent vraiment libre = balance − pending entries − remaining of every envelope + J6 transfers
-    still expected (common pot). A personal pot reserves its due transfer through the remaining of
-    its « Virement vers le commun » category."""
+    """Argent vraiment libre = BOOKED balance − pending entries − remaining of every envelope + J6
+    transfers still expected (common pot). A personal pot reserves its due transfer through the
+    remaining of its « Virement vers le commun » category. Booked, not the real balance: a movement
+    pending at the bank is in no envelope's spent yet, its envelope still reserves it."""
     balance = pot_balance(pot)
     remaining = sum(category_remaining(bm, c) for c in Category.query.filter_by(pot_id=pot.id))
     prev = (bm.year - 1, 12) if bm.month == 1 else (bm.year, bm.month - 1)
@@ -108,7 +109,7 @@ def free_money(pot, bm):
         income_received = True
     value = None
     if balance.known:
-        value = balance.value - pending - remaining + transfer_expected
+        value = balance.booked - pending - remaining + transfer_expected
     return FreeMoney(balance, income_received, remaining, pending,
                      transfer_expected, value)
 

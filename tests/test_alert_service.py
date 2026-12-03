@@ -112,10 +112,10 @@ def test_free_negative_fires_once_per_crossing(db, household_clean, mails):
     assert alert_service.check_free_money_alerts(h.common, J4_TODAY) == ['free_negative', 'free_overdraft']
     assert alert_service.check_free_money_alerts(h.common, J4_TODAY) == []
     assert len(mails) == 2
-    acc.balance_value = 500.0
+    acc.balance_value = acc.balance_booked = 500.0
     db.session.commit()
     assert alert_service.check_free_money_alerts(h.common, J4_TODAY) == []
-    acc.balance_value = 50.0
+    acc.balance_value = acc.balance_booked = 50.0
     db.session.commit()
     assert 'free_negative' in alert_service.check_free_money_alerts(h.common, J4_TODAY)
     assert len(mails) == 4
@@ -128,7 +128,7 @@ def test_overdraft_alert_uses_sum_of_limits(db, household_clean, mails):
     _rent(db, h.common, 450.0)
     _with_income(h.common)
     assert alert_service.free_money_alerts(h.common, J4_TODAY) == ['free_negative']
-    acc.balance_value = -100.0
+    acc.balance_value = acc.balance_booked = -100.0
     db.session.commit()
     assert alert_service.free_money_alerts(h.common, J4_TODAY) == ['free_negative', 'free_overdraft']
 

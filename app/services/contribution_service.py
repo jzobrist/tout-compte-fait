@@ -185,7 +185,8 @@ def member_cap(user, year, month, today, salary_in_balance=None, salary=None):
     bm = BudgetMonth.query.filter_by(pot_id=pot.id, year=year, month=month).first()
     if salary_in_balance is None:
         salary_in_balance = bm is not None and (bm.total_income or 0.0) > 0
-    projection = balance.value + (0.0 if salary_in_balance else (salary or 0.0))
+    # booked, like free money: charges still to come are measured from booked operations
+    projection = balance.booked + (0.0 if salary_in_balance else (salary or 0.0))
     common = _common_of(pot)
     if common is not None and get_plan(common, year, month) is not None:
         # what the member already transferred for M has left the balance: it is part of the cap

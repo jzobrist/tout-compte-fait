@@ -54,7 +54,8 @@ def test_simulate_matches_real_plan_with_same_inputs(db, household_clean):
     # the salaries arrive (and land in B's balance), the real plan is prepared
     _salary(db, h.personal_a, 3000.0)
     _salary(db, h.personal_b, 2000.0)
-    BankAccount.query.filter_by(pot_id=h.personal_b.id).one().balance_value = -300.0
+    _acc = BankAccount.query.filter_by(pot_id=h.personal_b.id).one()
+    _acc.balance_value = _acc.balance_booked = -300.0
     db.session.commit()
     plan = cs.prepare_if_ready(h.common, TODAY)
     assert result.shares == cs.shares(plan)
@@ -117,7 +118,8 @@ def test_simulate_recomputes_with_balance_changes(db, household_clean):
     sim.save_forecast(h.user_a, h.user_a.id, 3000.0)
     sim.save_forecast(h.user_a, h.user_b.id, 2000.0)
     first = sim.simulate(h.common, h.user_a, TODAY)
-    BankAccount.query.filter_by(pot_id=h.personal_b.id).one().balance_value = -1000.0
+    _acc = BankAccount.query.filter_by(pot_id=h.personal_b.id).one()
+    _acc.balance_value = _acc.balance_booked = -1000.0
     db.session.commit()
     second = sim.simulate(h.common, h.user_a, TODAY)
     assert first.shares[h.user_b.id] == 200.0 and first.adjusted
