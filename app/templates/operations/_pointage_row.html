@@ -75,11 +75,20 @@
             {% if title %}</optgroup>{% endif %}
           {% endfor %}
         </select>
+        {% if row.refloat %}{# credit on the common account: a member's transfer, most of the time #}
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+          <select name="contributor_id" class="form-select form-select-sm w-auto" aria-label="Virement de">
+            {% for m in members %}<option value="{{ m.id }}"{% if row.contributor and row.contributor.id == m.id %} selected{% endif %}>{{ m.display_name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-primary" name="classification" value="contribution">Contribution</button>
+        </div>
+        {% endif %}
         <div class="d-flex flex-wrap gap-2">
           {% if not credit %}
           <button class="btn btn-sm btn-primary" name="classification" value="category">Classer</button>
           {% elif not row.restricted %}
-          <button class="btn btn-sm btn-primary" name="classification" value="income">Revenu</button>
+          <button class="btn btn-sm {{ 'btn-outline-primary' if row.refloat else 'btn-primary' }}" name="classification" value="income"
+                  {% if row.refloat %}title="Revenu du commun (allocation…), pas un virement d'un membre"{% endif %}>Revenu</button>
           {% endif %}
           {% if credit %}
           <button class="btn btn-sm btn-outline-primary" name="classification" value="refund"
@@ -90,14 +99,6 @@
           <button class="btn btn-sm btn-outline-secondary" name="classification" value="off_budget">Hors budget</button>
           {% endif %}
         </div>
-        {% if row.refloat %}
-        <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
-          <select name="contributor_id" class="form-select form-select-sm w-auto" aria-label="Virement de">
-            {% for m in members %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}
-          </select>
-          <button class="btn btn-sm btn-outline-warning" name="classification" value="contribution">Contribution</button>
-        </div>
-        {% endif %}
       </form>
     </details>
 

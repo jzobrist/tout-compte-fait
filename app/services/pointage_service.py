@@ -193,6 +193,41 @@ def suggest(op):
     return None
 
 
+CONTRIBUTION_MATCH_DAYS = 3
+
+
+def guess_contributor(op):
+    """Household member who most likely sent this credit on the common account, else None.
+
+    First a debit of the same amount on a member's personal account within
+    ±CONTRIBUTION_MATCH_DAYS days (closest date wins), then the contributor of the latest
+    contribution with the same normalized label. Only preselects the choice: never classifies."""
+    base_pot = _base_pot(op)
+    on = op.bank_date or op.date
+    day = db.func.coalesce(Operation.bank_date, Operation.date)
+    window = datetime.timedelta(days=CONTRIBUTION_MATCH_DAYS)
+    debits = (db.session.query(Operation, Pot.owner_id)
+              .join(BankAccount, Operation.bank_account_id == BankAccount.id)
+              .join(Pot, BankAccount.pot_id == Pot.id)
+              .filter(Pot.kind == 'personal', Pot.household_id == base_pot.household_id,
+                      Operation.direction == 'debit', Operation.amount == op.amount,
+                      day >= on - window, day <= on + window)
+              .all())
+    if debits:
+        best = min(debits, key=lambda d: (abs(((d[0].bank_date or d[0].date) - on).days), d[0].id))
+        return db.session.get(User, best[1])
+    key = normalize_label(op.bank_label or op.label)
+    if key:
+        previous = (Operation.query.filter(Operation.pot_id == op.pot_id, Operation.id != op.id,
+                                           Operation.classification == 'contribution',
+                                           Operation.contributor_id.isnot(None))
+                    .order_by(day.desc(), Operation.id.desc()).all())
+        for cand in previous:
+            if normalize_label(cand.bank_label or cand.label) == key:
+                return cand.contributor
+    return None
+
+
 TABS = ('a-classer', 'en-attente', 'rapproches')
 PENDING_OLD_DAYS = 10
 RECONCILED_DAYS = 30
@@ -233,6 +268,15 @@ class _CategoryGroups:
         return self._groups[base.id]
 
 
+def _contribution_fields(op, user):
+    """Row fields of the « Contribution » control: allowed, and the preselected member."""
+    allowed = contribution_allowed(op, user)
+    if not allowed:
+        return {'refloat': False, 'contributor': None}
+    guessed = op.contributor if op.classification == 'contribution' else guess_contributor(op)
+    return {'refloat': True, 'contributor': guessed}
+
+
 def build_panel(pot, tab, user):
     """Plain data for the pointage panel of `pot`: {'tab', 'counts', 'rows'}."""
     tab = tab if tab in TABS else TABS[0]
@@ -266,7 +310,7 @@ def build_panel(pot, tab, user):
                              restricted=not can_access_pot(user, _base_pot(op)),
                              candidates=candidates if len(candidates) > 1 else [],
                              suggestion=sug, suggestion_category=sug_cat,
-                             refloat=contribution_allowed(op, user)))
+                             **_contribution_fields(op, user)))
         rows.sort(key=lambda r: not r['candidates'])  # conflicts first (stable)
     elif tab == 'en-attente':
         movements = [m for m in to_classify_q.all() if m.direction == 'debit']
@@ -279,7 +323,7 @@ def build_panel(pot, tab, user):
             restricted = not can_access_pot(user, _base_pot(op))
             rows.append(dict(op=op, groups=groups.for_op(op), restricted=restricted,
                              can_unlink=op.entered_amount is not None and not restricted,
-                             refloat=contribution_allowed(op, user)))
+                             **_contribution_fields(op, user)))
     pending_bank = []
     if tab == 'a-classer' and can_access_pot(user, pot):
         pending_bank = (PendingBankMovement.query.join(BankAccount)
