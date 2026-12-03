@@ -60,10 +60,11 @@ def category_remaining(bm, category):
     """What is still planned to be spent on this envelope this month (0 if closed or overspent)."""
     from app.services import contribution_service as cs
     if category.role == 'common_transfer':
-        # due − transfers pending at the bank + charges paid for the common pot not yet debited
-        still = cs.transfer_still_due(bm.pot, bm.year, bm.month)
-        if still is not None:
-            return still
+        due = cs.due_for(bm.pot, bm.year, bm.month)
+        if due is not None:   # + charges paid for the common pot from this account, not yet debited
+            common = cs._common_of(bm.pot)
+            owner = db.session.get(User, bm.pot.owner_id)
+            return due + cs.advance_pending(common, owner, bm.year, bm.month)
     if category.paid_by_user_id is not None and cs.get_plan(bm.pot, bm.year, bm.month) is not None:
         return 0.0   # paid from a member's personal account: never leaves the common accounts
     bmc = _bmc(bm, category)
@@ -103,8 +104,7 @@ def free_money(pot, bm):
     income_received = bm.total_income > 0
     j6_plan = contribution_service.get_plan(pot, bm.year, bm.month) if pot.kind == 'common' else None
     if j6_plan is not None:
-        # contributions pending at the bank are already in the common real balance
-        transfer_expected = contribution_service.contributions_still_expected(j6_plan)
+        transfer_expected = sum(m.due for m in contribution_service.member_status(j6_plan))
         income_received = True
     value = None
     if balance.known:

@@ -299,13 +299,10 @@ def compute_daily_metrics(budget_month, category, current_day, days_in_month, sp
         due = cs.due_for(pot, budget_month.year, budget_month.month)
         if due is not None:
             owner = db.session.get(User, pot.owner_id)
-            planned = due + cs.advance_pending(cs._common_of(pot), owner,
+            balance = due + cs.advance_pending(cs._common_of(pot), owner,
                                                budget_month.year, budget_month.month)
-            # still to leave the account: transfers pending at the bank are no longer owed
-            balance = cs.transfer_still_due(pot, budget_month.year, budget_month.month)
-            # gauge target = already transferred + still owed (others' extra transfers lower it);
-            # a pending transfer keeps the target, it only lowers what is left
-            effective = spent + planned
+            # gauge target = already transferred + still owed (others' extra transfers lower it)
+            effective = spent + balance
             ideal_daily = effective / days_in_month if days_in_month > 0 else 0.0
             ideal_cumulated = effective * current_day / days_in_month if days_in_month > 0 else 0.0
     remaining_daily = max(0.0, balance / days_remaining)
