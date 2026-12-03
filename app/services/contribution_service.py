@@ -724,6 +724,59 @@ def member_status(plan):
             for u in members]
 
 
+def _in_flight(account_ids, direction, known_ops, amounts):
+    """Σ pending bank movements (PDNG) of these accounts that are transfers between the pots:
+    same normalized label as a booked transfer of `known_ops`, or exactly one of `amounts`.
+    They are already in the real balance (balance_value) but not yet classified."""
+    from app.models.bank_connection import PendingBankMovement
+    from app.services.pointage_service import normalize_label
+    if not account_ids:
+        return 0.0
+    labels = {normalize_label(o.bank_label or o.label) for o in known_ops} - {''}
+    cents = {round(a, 2) for a in amounts if a > 0}
+    pending = PendingBankMovement.query.filter(PendingBankMovement.bank_account_id.in_(account_ids),
+                                               PendingBankMovement.direction == direction).all()
+    return float(sum(p.amount for p in pending
+                     if normalize_label(p.label) in labels or round(p.amount, 2) in cents))
+
+
+def _live_account_ids(pot):
+    from app.models.bank_account import BankAccount
+    return [a.id for a in BankAccount.query.filter_by(pot_id=pot.id, archived=False)]
+
+
+def transfer_still_due(personal_pot, year, month):
+    """What still has to leave this personal pot for the common pot in J6 month M, else None:
+    the due transfer minus the transfers already pending at the bank (floor 0), plus the common
+    charges paid from this account not yet debited. Reserved by the « Virement vers le commun »
+    envelope (free money, gauge)."""
+    due = due_for(personal_pot, year, month)
+    if due is None:
+        return None
+    from app.models.operation import Operation
+    ids = _live_account_ids(personal_pot)
+    known = (Operation.query.join(Category, Operation.category_id == Category.id)
+             .filter(Operation.bank_account_id.in_(ids), Operation.direction == 'debit',
+                     Operation.classification == 'category',
+                     Category.role == COMMON_TRANSFER_ROLE).all()) if ids else []
+    in_flight = _in_flight(ids, 'debit', known, [due])
+    owner = db.session.get(User, personal_pot.owner_id)
+    return round(max(0.0, due - in_flight)
+                 + advance_pending(_common_of(personal_pot), owner, year, month), 2)
+
+
+def contributions_still_expected(plan):
+    """Σ members' dues of the common plan minus the contributions already pending on the common
+    accounts (floor 0): those are already in the common real balance."""
+    from app.models.operation import Operation
+    dues = [m.due for m in member_status(plan)]
+    common = plan.pot
+    known = Operation.query.filter(Operation.pot_id == common.id,
+                                   Operation.classification == 'contribution').all()
+    in_flight = _in_flight(_live_account_ids(common), 'credit', known, dues)
+    return max(0.0, sum(dues) - in_flight)
+
+
 def due_for(personal_pot, year, month):
     """What the owner of this personal pot still owes the common pot for a J6 month, else None."""
     common = _common_of(personal_pot)
